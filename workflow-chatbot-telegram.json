@@ -1,0 +1,407 @@
+{
+  "name": "workflow-chatbot-telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -1344,
+        -80
+      ],
+      "id": "1d941246-ff05-4133-bf60-2955c319c482",
+      "name": "Telegram Trigger",
+      "webhookId": "13d1e890-7b8f-4cdc-b486-81959ac3da6e"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.from.id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        800,
+        -192
+      ],
+      "id": "0420ac7f-def5-491c-badc-5291344fdcb9",
+      "name": "Send a text message",
+      "webhookId": "779e53f0-5130-4b69-98c1-a4a367047cda"
+    },
+    {
+      "parameters": {
+        "url": "https://api.openweathermap.org/data/2.5/weather",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.queue }}"
+            },
+            {
+              "name": "lang",
+              "value": "pt_br"
+            },
+            {
+              "name": "appid",
+              "value": "={{ $env.OPENWEATHER_API_KEY }}"
+            },
+            {
+              "name": "units",
+              "value": "metric"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -448,
+        -144
+      ],
+      "id": "30d784fb-e0d4-45d9-822f-ec988414afb8",
+      "name": "HTTP Request",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.from.id }}",
+        "text": "=❌ Cidade não encontrada. Use o formato Cidade,UF,BR (ex.: São Paulo,SP,BR).",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        32
+      ],
+      "id": "02dc5155-0394-4dda-8b70-582f8aeff561",
+      "name": "Send a text message erro",
+      "webhookId": "779e53f0-5130-4b69-98c1-a4a367047cda"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "76a7494c-a7db-4c27-9079-58ff2061f35a",
+              "leftValue": "={{ $json.queue }}",
+              "rightValue": "^[^,]+,[a-z]{2},[a-z]{2}$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -672,
+        -80
+      ],
+      "id": "9ab4b5e0-bee4-482a-a54d-61346f88e87c",
+      "name": "If",
+      "notesInFlow": true,
+      "notes": "verifica o formato [teresina, PI, BR]"
+    },
+    {
+      "parameters": {
+        "jsCode": "const temp = Math.round($input.first().json.body.main.temp);\nconst city = $input.first().json.body.name;\nconst icon = $input.first().json.body.weather[0].icon;\n\nreturn [{\n  icon,\n  text: `🌤️ A temperatura em ${ city } é de ${temp}°C.`,\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        -192
+      ],
+      "id": "2cdb4a03-2266-4f5e-8fba-23a01a1f24ed",
+      "name": "formatação dos dados"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "02ce89d0-c8f8-40c3-bc4d-5d02f2732f37",
+              "leftValue": "={{ $json.body.main.temp.toString() }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "72833338-0430-49b6-b9dc-0508aa706ffd",
+              "leftValue": "={{ $json.body.name }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "ed1399a9-dd7c-46f8-a764-688c0304ac73",
+              "leftValue": "={{ $json.statusCode }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -224,
+        -144
+      ],
+      "id": "61853820-82aa-4552-ad65-5a4dd4e799f6",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = $input.first().json.queue;\n\n// 1. Aplica o tratamento que você já fez (Maiúsculas e sem acento)\nlet textoTratado = text.toLowerCase().normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\").trim();\n\n// 2. Remove os espaços APENAS se eles estiverem colados depois de uma vírgula\ntextoTratado = textoTratado.replace(/\\s*,\\s*/g, \",\");\n\nreturn [{\n  queue: textoTratado,\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -896,
+        -80
+      ],
+      "id": "3542e81c-b235-4485-8593-414e5c6f72b4",
+      "name": "formatação da entrada",
+      "notesInFlow": true,
+      "notes": "Remover espaços, normalizar a acentuação/letras minúsculas..."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "39aca20b-83f3-4cc3-86bb-03dc15550981",
+              "name": "=queue",
+              "value": "={{ $json.message.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1120,
+        -80
+      ],
+      "id": "704b21b4-00e9-4eaa-b4c7-ca95fda7476f",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{ $json.text }}"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "builtInTools": {},
+        "options": {
+          "systemMessage": "=Reescreva a mensagem fornecida de forma natural, curta e amigável em português brasileiro.\n\nRegras estritas de formato:\n1. Responda APENAS com o objeto JSON puro. Não use blocos de código Markdown (como ```json).\n2. Não escape as aspas duplas da estrutura do JSON.\n3. Use exatamente este formato:\n{\"message\": \"sua mensagem aqui\", \"ok\": true}\n\nRegras de conteúdo:\n- Não invente dados.\n- Preserve a cidade e a temperatura da mensagem original.\n- Descubra o clima através do campo \"icon\" e adicione obrigatoriamente o emoji correspondente no início da mensagem, seguindo esta tabela:\n  * 01d ou 01n -> ☀️ (Céu limpo / Clear sky)\n  * 02d ou 02n -> 🌤️ (Poucas nuvens / Few clouds)\n  * 03d ou 03n -> ⛅ (Nuvens dispersas / Scattered clouds)\n  * 04d ou 04n -> ☁️ (Nublado / Broken clouds)\n  * 09d ou 09n -> 🌧️ (Chuva rápida / Shower rain)\n  * 10d ou 10n -> 🌦️ (Chuva / Rain)\n  * 11d ou 11n -> ⛈️ (Tempestade / Thunderstorm)\n  * 13d ou 13n -> ❄️ (Neve / Snow)\n  * 50d ou 50n -> 🌫️ (Névoa / Mist)\n\nMensagem base:\n{{ $json.toJsonString() }}",
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        -192
+      ],
+      "id": "749ed6fd-6d5e-4507-97d6-ceb71320993d",
+      "name": "Message a model",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst fallback = $('formatação dos dados').first().json.text;\n\nlet text = fallback;\n\ntry {\n  const geminiText = item.content?.parts?.[0]?.text;\n  \n  if (geminiText) {\n    const parsed = JSON.parse(geminiText);\n\n    if (parsed.ok === true && parsed.message) {\n      text = parsed.message;\n    }\n  }\n} catch (error) {\n  text = fallback;\n}\n\nreturn [{ text }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        576,
+        -192
+      ],
+      "id": "cfc8fefd-8f4a-4f75-a3d6-b372a2865057",
+      "name": "fallback da mensagem"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "formatação dos dados": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "formatação dos dados",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "formatação da entrada": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "formatação da entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "fallback da mensagem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "fallback da mensagem": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a41f0488-44ba-43bc-af0f-f38cc8c0d683",
+  "meta": {
+    "instanceId": "a38f6e88892ea47c6251225f595ddac2239c7a45b08dc7dffd235388104a9559"
+  },
+  "id": "5sDNPWRihJ32Hzg9",
+  "tags": []
+}

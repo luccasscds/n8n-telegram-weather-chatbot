@@ -1,0 +1,76 @@
+services:
+  n8n-editor: 
+    container_name: n8n-editor-frt
+    image: n8nio/n8n:2.20.11
+    ports:
+      - 5678:5678
+    volumes:
+      - ./n8n-data:/home/node/.n8n
+    env_file:
+      - .env
+    networks:
+      - n8n-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+  
+  n8n-worker: 
+    image: n8nio/n8n:2.20.11
+    command: worker
+    ports:
+      - 5679:5678
+    volumes:
+      - ./n8n-data:/home/node/.n8n
+    env_file:
+      - .env
+    networks:
+      - n8n-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  postgres:
+    image: ankane/pgvector
+    ports:
+      - 5432:5432
+    volumes:
+      - ./postgres-data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=${DB_POSTGRESDB_USER}
+      - POSTGRES_PASSWORD=${DB_POSTGRESDB_PASSWORD}
+      - POSTGRES_DB=${DB_POSTGRESDB_DATABASE}
+    networks:
+      - n8n-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:alpine
+    ports:
+      - 6379:6379
+    volumes:
+      - ./redis-data:/data
+    networks:
+      - n8n-net
+    
+  ngrok:
+    image: ngrok/ngrok:latest
+    ports:
+      - 4040:4040
+    command: http --url="polite-known-grackle.ngrok-free.app" n8n-editor-frt:5678
+    environment:
+      - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN}
+    networks:
+      - n8n-net
+    depends_on:
+      - n8n-editor
+networks:
+  n8n-net:
+    driver: bridge
